@@ -1,4 +1,4 @@
-// Package noforeignvariableassignment reports code that gives another
+// Package nocrosspackageglobalassignment reports code that gives another
 // package's package-level variable a new value, or takes the address of
 // its storage, through which code could.
 //
@@ -13,9 +13,10 @@
 // library's, whose code is the language's own implementation. Run on the
 // pattern all, it reads every package the program builds, its dependencies
 // among them.
-package noforeignvariableassignment
+package nocrosspackageglobalassignment
 
 import (
+	"flag"
 	"go/ast"
 	"go/token"
 	"go/types"
@@ -26,12 +27,17 @@ import (
 	"golang.org/x/tools/go/ast/inspector"
 )
 
-// New returns the analyzer.
-func New() *analysis.Analyzer {
+// NewAnalyzer returns the analyzer.
+func NewAnalyzer() *analysis.Analyzer {
 	return &analysis.Analyzer{
-		Name:     "noforeignvariableassignment",
-		Doc:      "reports code that assigns another package's variable, or takes the address of its storage, outside the standard library",
-		Requires: []*analysis.Analyzer{inspect.Analyzer},
+		Name:             "nocrosspackageglobalassignment",
+		Doc:              "reports code that assigns another package's variable, or takes the address of its storage, outside the standard library",
+		Requires:         []*analysis.Analyzer{inspect.Analyzer},
+		URL:              "",
+		Flags:            *flag.NewFlagSet("nocrosspackageglobalassignment", flag.ContinueOnError),
+		RunDespiteErrors: false,
+		ResultType:       nil,
+		FactTypes:        nil,
 		Run: func(pass *analysis.Pass) (any, error) {
 			if isStandard(pass) {
 				return nil, nil
@@ -147,7 +153,7 @@ func storageOf(pass *analysis.Pass, e ast.Expr) *types.Var {
 	case *ast.ParenExpr:
 		return storageOf(pass, x.X)
 	case *ast.Ident:
-		return foreignVariable(pass, pass.TypesInfo.Uses[x])
+		return otherPackageGlobal(pass, pass.TypesInfo.Uses[x])
 	case *ast.SelectorExpr:
 		if sel, ok := pass.TypesInfo.Selections[x]; ok {
 			if sel.Kind() != types.FieldVal || sel.Indirect() {
@@ -155,7 +161,7 @@ func storageOf(pass *analysis.Pass, e ast.Expr) *types.Var {
 			}
 			return storageOf(pass, x.X)
 		}
-		return foreignVariable(pass, pass.TypesInfo.Uses[x.Sel])
+		return otherPackageGlobal(pass, pass.TypesInfo.Uses[x.Sel])
 	case *ast.IndexExpr:
 		if _, ok := underlying(pass, x.X).(*types.Array); !ok {
 			return nil
@@ -166,9 +172,9 @@ func storageOf(pass *analysis.Pass, e ast.Expr) *types.Var {
 	}
 }
 
-// foreignVariable returns obj if it is a package-level variable that
+// otherPackageGlobal returns obj if it is a package-level variable that
 // another package declares.
-func foreignVariable(pass *analysis.Pass, obj types.Object) *types.Var {
+func otherPackageGlobal(pass *analysis.Pass, obj types.Object) *types.Var {
 	v, ok := obj.(*types.Var)
 	if !ok || v.Pkg() == nil || v.Pkg() == pass.Pkg || v.Parent() != v.Pkg().Scope() {
 		return nil

@@ -1,3 +1,5 @@
 .devbox/
 /bin/
 /cache/
+go.work
+go.work.sum

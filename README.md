@@ -1,4 +1,4 @@
-# go-analyzer-no-foreign-variable-assignment
+# go-analyzer-no-cross-package-global-assignment
 
 A Go analyzer that reports code giving another package's package-level variable a new value, in every package a program builds except the standard library's.
 
@@ -19,11 +19,11 @@ The variables the standard library holds for code to change, such as `flag.Usage
 ## Running
 
 ```sh
-go get -tool github.com/ianflanagan1/go-analyzer-no-foreign-variable-assignment/cmd/go-analyzer-no-foreign-variable-assignment
-go tool go-analyzer-no-foreign-variable-assignment -test=false all
+go get -tool github.com/ianflanagan1/go-analyzer-no-cross-package-global-assignment/cmd/go-analyzer-no-cross-package-global-assignment
+go tool go-analyzer-no-cross-package-global-assignment -test=false ./...
 ```
 
-- **The pattern `all`** reads every package the program builds, its dependencies among them; `./...` reads only the project's own.
+- **The pattern `./...`** reads the project's own packages. Each first-party dependency runs the analyzer on its own packages in its own checks, and each third-party one is vetted before it is added, so reading dependencies again with `all` would only repeat that work.
 - **`-test=false`** leaves out test files, which aren't part of the program.
 
 It reads one build: the platform and build tags it runs with. Run it once for each build the program has.
